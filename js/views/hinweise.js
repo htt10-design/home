@@ -8,7 +8,7 @@ export function hinweisListe(alerts) {
     // Hinweise mit Aktion: Knopf statt Link (Knöpfe dürfen nicht in Links stecken)
     if (a.quittieren) return `<div class="alert ${a.lvl}">${text}<button type="button" class="btn small" data-quitt="${esc(a.plug)}">Erledigt</button></div>`;
     if (a.einschalten) return `<div class="alert ${a.lvl}">${text}<button type="button" class="btn small" data-einschalten="${esc(a.plug)}">Einschalten</button></div>`;
-    const href = a.area ? `#raum/${encodeURIComponent(a.area)}` : a.plug ? "#geraete" : "#hinweise";
+    const href = a.area ? `#raum/${encodeURIComponent(a.area)}` : a.plug ? "#geraete" : a.heizung ? "#heizung" : "#hinweise";
     return `<a class="alert ${a.lvl}" href="${href}">${text}<span class="s">${a.since ? relZeit(a.since) : ""}</span></a>`;
   }).join("")}</div>`;
 }

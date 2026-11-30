@@ -1,5 +1,6 @@
 // Aus Rohdaten (Store) + Einstellungen das App-Modell ableiten: Räume, Etagen, Außen, Geräte, Hinweise.
 import { absoluteFeuchte, taupunkt } from "./physik.js";
+import { istHeizung, heizungModell, heizungHinweise } from "./heizung.js";
 
 const AUSSEN_RE = /terr?asse|garten|balkon|au(ß|ss)en|drau(ß|ss)en|hof|outdoor/i;
 const NEBEN_RE = /dachboden|speicher|keller|garage|abstell|schuppen|heizungsraum/i;
@@ -43,8 +44,11 @@ export function buildModel(store, set) {
     if (!st) continue;
     const dev = e.device_id ? devices[e.device_id] : null;
     if (dev?.disabled_by) continue;
-    const area = e.area_id ?? dev?.area_id ?? null;
+    const heizung = istHeizung(e.entity_id, e, dev);
+    // Heizungswerte (EMS-ESP) nie als Raumklima werten, auch wenn die Therme einem Raum zugeordnet ist
+    const area = heizung ? null : e.area_id ?? dev?.area_id ?? null;
     const item = {
+      heizung,
       id: e.entity_id, domain: e.entity_id.split(".")[0], reg: e, dev, area, st,
       dc: st.attributes.device_class, cat: e.entity_category, platform: e.platform,
       name: e.name || st.attributes.friendly_name || e.original_name || e.entity_id,
@@ -139,7 +143,8 @@ export function buildModel(store, set) {
   }
 
   // --- Geräte (Steckdosen/Schalter) ---
-  const plugs = all.filter(i => i.domain === "switch" && !i.cat && i.platform !== "mobile_app").map(i => {
+  // Heizungs-Schalter (EMS-ESP) bewusst ausgeschlossen: die App schaltet an der Heizung nichts
+  const plugs = all.filter(i => i.domain === "switch" && !i.cat && i.platform !== "mobile_app" && !i.heizung).map(i => {
     const siblings = i.dev ? all.filter(o => o.dev?.id === i.dev.id && o.domain === "sensor") : [];
     const pw = siblings.find(o => o.dc === "power"), en = siblings.find(o => o.dc === "energy");
     return {
@@ -179,13 +184,15 @@ export function buildModel(store, set) {
     const primary = ar.filter(i => ["temperature", "humidity"].includes(i.dc) && i.domain === "sensor" && !i.cat);
     if (primary.length && primary.every(i => unavailable(i.st))) alerts.push({ lvl: "warn", kind: "OFF", area: outside.areaId, title: `${outside.name}: Außensensor meldet sich nicht`, sub: "", since: null });
   }
+  const heizung = heizungModell(store);
+  alerts.push(...heizungHinweise(heizung));
   const order = { crit: 0, warn: 1, info: 2 };
   alerts.sort((a, b) => order[a.lvl] - order[b.lvl] || (b.since || 0) - (a.since || 0));
 
   return {
     rooms, roomById: Object.fromEntries(rooms.map(r => [r.id, r])), groups, roof,
     hasFloors: store.floors.length > 0, unassignedCount: noFloor.length,
-    outside, weather, wetterIds, plugs, alerts, areas: store.areas,
+    outside, weather, wetterIds, plugs, alerts, areas: store.areas, heizung,
   };
 }
 

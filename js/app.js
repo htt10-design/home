@@ -10,6 +10,7 @@ import { klimaView } from "./views/klima.js";
 import { geraeteView } from "./views/geraete.js";
 import { hinweiseView } from "./views/hinweise.js";
 import { einstellungenView } from "./views/einstellungen.js";
+import { heizungView } from "./views/heizung.js";
 import { blickHtml, blickMount, blickZuruecksetzen } from "./views/blick.js";
 import { Waechter } from "./waechter.js";
 import { setSettings } from "./settings.js";
@@ -23,8 +24,8 @@ const $gear = document.getElementById("gear");
 // Seiten, über denen eine Einblendung („Blick“) öffnen kann: #haus/<id>, #geraete/<id>
 const BLICK_SEITEN = ["haus", "geraete"];
 
-const ROUTES = { haus: hausView, raum: raumView, klima: klimaView, geraete: geraeteView, hinweise: hinweiseView, einstellungen: einstellungenView };
-const NAV = [["haus", "home", "Übersicht"], ["klima", "climate", "Klima"], ["geraete", "plug", "Geräte"], ["hinweise", "bell", "Hinweise"]];
+const ROUTES = { heizung: heizungView, haus: hausView, raum: raumView, klima: klimaView, geraete: geraeteView, hinweise: hinweiseView, einstellungen: einstellungenView };
+const NAV = [["haus", "home", "Übersicht"], ["klima", "climate", "Klima"], ["heizung", "flame", "Heizung"], ["geraete", "plug", "Geräte"], ["hinweise", "bell", "Hinweise"]];
 
 const ctx = {
   conn: null, store: null, model: null, settings: getSettings(),

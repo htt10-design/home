@@ -177,6 +177,44 @@ h3 > span { font: 400 11px var(--f-mono); text-transform: none; letter-spacing: 
 .laeufe b { font-weight: 500; min-width: 70px; text-align: right }
 .sh-note { font-size: 12.5px; margin: 0 }
 
+/* ---------- Heizung ---------- */
+.verdict.heiz { border-left-color: var(--warn) }
+.hz-schema { margin: 14px 0 4px; border: 2px solid var(--line); background: var(--surface); padding: 6px 8px }
+.schema { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto }
+.sc-box { fill: color-mix(in oklab, var(--bg) 60%, var(--surface)); stroke: var(--line); stroke-width: 2 }
+.sc-lab { font: 500 9.5px var(--f-mono); letter-spacing: .08em; fill: var(--muted) }
+.sc-val { font: 500 15px var(--f-mono); fill: var(--ink) }
+.sc-small { font: 10.5px var(--f-mono); fill: var(--muted) }
+.sc-big { font: 500 22px var(--f-mono); fill: var(--ink); letter-spacing: -.03em }
+.sc-flame { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-dasharray: 4 4 }
+.sc-flame.an { fill: color-mix(in oklab, var(--warn) 80%, #f3c98a); stroke: var(--warn); stroke-dasharray: none; transform-origin: 0 0; animation: flackern 1.6s ease-in-out infinite }
+@keyframes flackern { 50% { transform: scale(1.04, .95) } }
+.sc-pipe { fill: none; stroke-width: 5 }
+.sc-pipe.vl { stroke: var(--warn) } .sc-pipe.rl { stroke: var(--accent) } .sc-pipe.ww { stroke: color-mix(in oklab, var(--warn) 55%, var(--accent)) }
+.sc-pipe.fliesst { stroke-dasharray: 10 6; animation: fliessen 1.2s linear infinite }
+.sc-pipe.rl.fliesst { animation-direction: reverse }
+@keyframes fliessen { to { stroke-dashoffset: -16 } }
+.sc-arrow { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round }
+.sc-arrow.vl { stroke: var(--warn) } .sc-arrow.rl { stroke: var(--accent) }
+.sc-pump { fill: var(--surface); stroke: var(--ink); stroke-width: 2 }
+.sc-pump.an { fill: color-mix(in oklab, var(--ok) 25%, var(--surface)) }
+.sc-pumptri { fill: var(--ink) }
+.sc-tap { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round }
+.hz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 2px solid var(--line) }
+.hz-tile { display: grid; align-content: start; gap: 1px; padding: 9px 10px 10px 0; border-bottom: 1px solid color-mix(in oklab, var(--line) 25%, transparent); min-width: 0 }
+.hz-tile:nth-child(2n) { padding-left: 12px; border-left: 1px solid color-mix(in oklab, var(--line) 25%, transparent) }
+.hz-tile > span { font: 10px var(--f-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
+.hz-tile b { font: 500 22px var(--f-mono); letter-spacing: -.03em; overflow-wrap: anywhere }
+.hz-tile b small { font-size: 12px; color: var(--muted); letter-spacing: 0 }
+.hz-tile > small { font: 10.5px var(--f-mono); color: var(--muted) }
+.hz-tile.heiz b { color: var(--warn) } .hz-tile.ok b { color: var(--ok) } .hz-tile.warn b { color: var(--warn) } .hz-tile.crit b { color: var(--crit) }
+.hz-all { border-bottom: 1px solid color-mix(in oklab, var(--line) 25%, transparent) }
+.hz-all summary { cursor: pointer; padding: 10px 0; font-weight: 600; display: flex; justify-content: space-between; gap: 10px }
+.hz-all summary span { font-size: 11px; font-weight: 400 }
+.hz-note { margin: 10px 0 0 }
+.steps { padding-left: 20px; display: grid; gap: 6px; margin: 0 }
+@media (min-width: 840px) { .hz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) } .hz-tile:nth-child(2n) { padding-left: 0; border-left: 0 } .hz-tile:not(:nth-child(4n+1)) { padding-left: 12px; border-left: 1px solid color-mix(in oklab, var(--line) 25%, transparent) } }
+
 /* ---------- Raumdetail ---------- */
 .rtop { margin: calc(-14px - env(safe-area-inset-top, 0px)) -16px 0; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 16px; background: color-mix(in oklab, var(--tc) var(--mix), var(--surface)); border-bottom: 2px solid var(--line); display: grid; gap: 10px }
 .rtop .sub { font-size: 11px; opacity: .8; margin-top: 4px }
@@ -258,7 +296,7 @@ table.roomset { width: 100%; border-collapse: collapse; font-size: 14px }
 @keyframes pulse { 50% { opacity: .55 } }
 
 /* ---------- Navigation & Toast ---------- */
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr);
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--surface); border-top: 2px solid var(--line);
   padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)) }
 .tabbar a { display: grid; justify-items: center; gap: 3px; text-decoration: none; color: var(--muted); font: 10px var(--f-mono); text-transform: uppercase; letter-spacing: .04em; padding: 4px 0 }
