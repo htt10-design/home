@@ -212,6 +212,10 @@ h3 > span { font: 400 11px var(--f-mono); text-transform: none; letter-spacing: 
 .hz-all summary { cursor: pointer; padding: 10px 0; font-weight: 600; display: flex; justify-content: space-between; gap: 10px }
 .hz-all summary span { font-size: 11px; font-weight: 400 }
 .hz-note { margin: 10px 0 0 }
+.hz-codeinfo { display: block; margin-top: 6px; font-size: 13px; color: var(--muted) }
+.hz-codes { margin-top: 18px; border-top: 2px solid var(--line) }
+.hz-codes tr.jetzt td { color: var(--warn) }
+.hz-codes .hint { margin: 8px 0 12px }
 .steps { padding-left: 20px; display: grid; gap: 6px; margin: 0 }
 @media (min-width: 840px) { .hz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) } .hz-tile:nth-child(2n) { padding-left: 0; border-left: 0 } .hz-tile:not(:nth-child(4n+1)) { padding-left: 12px; border-left: 1px solid color-mix(in oklab, var(--line) 25%, transparent) } }
 
