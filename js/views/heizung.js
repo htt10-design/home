@@ -23,8 +23,18 @@ async function ladeVerlauf(ctx, h) {
 const zahl = (x, d = 1) => (typeof x?.wert === "number" ? fmt(x.wert, d) : "–");
 const jaNein = x => (x == null ? "–" : x.wert ? "an" : "aus");
 
-// Häufige Buderus-Betriebscodes (nur die eindeutigen)
-const CODES = { "-H": "Heizbetrieb", "=H": "Warmwasserbetrieb", "0H": "Betriebsbereitschaft" };
+// Buderus-Betriebsanzeigen (keine Störungen). Quellen: Anleitungen Logamax plus GB172 (0A, 0H, 0Y)
+// sowie GB132/GB142 (0E, 0U). Nur belegte Codes – unbekannte zeigt die App als „nicht hinterlegt“.
+const CODES = {
+  "-H": { kurz: "Heizbetrieb", lang: "Die Therme heizt für die Heizkörper." },
+  "=H": { kurz: "Warmwasserbetrieb", lang: "Die Therme bereitet Warmwasser." },
+  "0H": { kurz: "Betriebsbereitschaft", lang: "Betriebsbereit, gerade kein Wärmebedarf." },
+  "0A": { kurz: "Taktsperre aktiv", lang: "Der Brenner darf noch nicht wieder starten, weil die Mindestpause seit dem letzten Start noch läuft. Das schont die Therme und ist normal." },
+  "0Y": { kurz: "Vorlauf über Soll", lang: "Die Vorlauftemperatur ist höher als die Vorlauf-Solltemperatur. Der Brenner pausiert, bis sie gesunken ist." },
+  "0E": { kurz: "Mehr Wärme als angefordert", lang: "Die Therme liefert mehr Leistung als gerade gebraucht wird und regelt herunter oder pausiert." },
+  "0U": { kurz: "Initialisierung", lang: "Startphase der Therme, z. B. nach dem Einschalten." },
+};
+const codeInfo = c => CODES[String(c ?? "").trim().toUpperCase()] || CODES[String(c ?? "").trim()] || null;
 
 /** Schema: Kessel mit Flamme, Vorlauf/Rücklauf, Pumpe, Warmwasser */
 function schema(h) {
@@ -109,7 +119,7 @@ export const heizungView = {
       + kachel(h, "pumpe") + kachel(h, "pumpeMod", { d: 0 })
       + kachel(h, "heizbetrieb") + kachel(h, "wwBetrieb");
     const anlage = kachel(h, "druck", { cls: druckCls, sub: druckCls === "ok" ? "im üblichen Bereich" : druckCls === "warn" ? (druck > 2.5 ? "hoch" : "niedrig") : druckCls === "crit" ? "sehr niedrig" : "" })
-      + kachel(h, "serviceCode", { sub: [CODES[String(code).trim()], w.serviceNr ? `Nr. ${esc(w.serviceNr.wert)}` : ""].filter(Boolean).join(" · ") })
+      + kachel(h, "serviceCode", { sub: [codeInfo(code)?.kurz || (code ? "nicht hinterlegt" : ""), w.serviceNr ? `Nr. ${esc(w.serviceNr.wert)}` : ""].filter(Boolean).join(" · ") })
       + kachel(h, "fehler") + kachel(h, "wartung") + kachel(h, "wartungDatum");
     const rc = kachel(h, "raumIst", { sub: w.raumSoll ? `Soll ${zahl(w.raumSoll)} °C` : "" })
       + kachel(h, "hkVorlaufSoll", { d: 0 }) + kachel(h, "hkModus") + kachel(h, "hkSommer");
@@ -137,7 +147,8 @@ export const heizungView = {
       </details>`).join("");
 
     return `${kopf}
-      <div class="verdict ${zustandCls}"><b>${esc(h.zustand)}</b>${w.serviceCode ? `Betriebscode ${esc(code)}${CODES[String(code).trim()] ? ` (${CODES[String(code).trim()]})` : ""} · ` : ""}zuletzt aktualisiert ${relZeit(zuletzt)}</div>
+      <div class="verdict ${zustandCls}"><b>${esc(h.zustand)}</b>${w.serviceCode ? `Betriebscode <span class="mono">${esc(code)}</span>${codeInfo(code) ? ` – ${codeInfo(code).kurz}` : ""} · ` : ""}zuletzt aktualisiert ${relZeit(zuletzt)}
+        ${codeInfo(code) && !["-H", "=H", "0H"].includes(String(code).trim()) ? `<span class="hz-codeinfo">${codeInfo(code).lang}</span>` : ""}</div>
       <div class="hz-schema">${schema(h)}</div>
       ${gruppe("Temperaturen", temps)}
       ${gruppe("Brenner &amp; Pumpe", brenner)}
@@ -145,6 +156,10 @@ export const heizungView = {
       ${gruppe("Thermostat RC310", rc)}
       ${gruppe("Statistik", statistik)}
       ${diagramm}
+      <details class="hz-all hz-codes" data-g="__codes"${offen.has("__codes") ? " open" : ""}><summary>Was bedeuten die Betriebscodes? <span class="mono dim">${Object.keys(CODES).length} Codes</span></summary>
+        <table class="ents">${Object.entries(CODES).map(([c, i]) => `<tr${String(code).trim() === c ? ' class="jetzt"' : ""}><td><b class="mono">${esc(c)}</b> ${esc(i.kurz)}<small>${esc(i.lang)}</small></td><td>${String(code).trim() === c ? "jetzt" : ""}</td></tr>`).join("")}</table>
+        <p class="hint">Betriebscodes sind normale Zustandsmeldungen, keine Störungen. Störungen erscheinen als „Letzter Fehler“. Fehlt ein Code hier, steht er in der Installations- und Wartungsanleitung der GB172 oder ist beim Heizungsbauer zu erfragen.</p>
+      </details>
       <h3>Alle Werte <span>${h.anzahl} aus EMS-ESP</span></h3>
       ${alle}
       <p class="hint hz-note">Die App liest nur. Einstellungen an der Heizung bitte am RC310 oder im EMS-ESP vornehmen.</p>`;
