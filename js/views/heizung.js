@@ -1,23 +1,60 @@
 // Heizung: alle interessanten Werte der Therme (EMS-ESP), nur Anzeige – nichts ist schaltbar.
 import { esc, relZeit } from "../ui.js";
 import { fmt } from "../model.js";
-import { chart, spanne } from "../chart.js";
+import { chart, spanne, balkenChart } from "../chart.js";
 import { WERTE } from "../heizung.js";
+import { gasQuelle, ladeGas, gasDaten, kosten } from "../gas.js";
+import { getSettings } from "../settings.js";
 
 const offen = new Set(); // aufgeklappte Gruppen in „Alle Werte“ (bleiben beim Neuzeichnen offen)
-const verlauf = { ts: 0, temp: null, mod: null, laden: false, fehler: null, key: "" };
+const verlauf = { ts: 0, temp: null, mod: null, starts: null, minuten: null, laden: false, fehler: null, key: "" };
 
 async function ladeVerlauf(ctx, h) {
-  const ids = [h.w.vorlauf?.id, h.w.modulation?.id].filter(Boolean);
+  const ids = [h.w.vorlauf?.id, h.w.modulation?.id, h.w.starts?.id, h.w.brennerMin?.id].filter(Boolean);
   const key = ids.join(",");
   if (!ids.length || verlauf.laden || (verlauf.key === key && Date.now() - verlauf.ts < 5 * 60e3)) return;
   verlauf.laden = true;
   try {
     const r = await ctx.store.history(ids, 24);
-    Object.assign(verlauf, { temp: r[h.w.vorlauf?.id] || [], mod: r[h.w.modulation?.id] || [], fehler: null, key });
+    Object.assign(verlauf, { temp: r[h.w.vorlauf?.id] || [], mod: r[h.w.modulation?.id] || [], starts: r[h.w.starts?.id] || [], minuten: r[h.w.brennerMin?.id] || [], fehler: null, key });
   } catch (e) { verlauf.fehler = e.message; verlauf.temp = verlauf.temp || []; verlauf.mod = verlauf.mod || []; }
   verlauf.ts = Date.now(); verlauf.laden = false;
   ctx.rerender();
+}
+
+/** Starts und Ø Laufzeit pro Start in den letzten 24 h (aus dem Verlauf der Zähler) */
+function takt24() {
+  const s = verlauf.starts, m = verlauf.minuten;
+  if (!s || s.length < 2) return "";
+  const dStarts = s.at(-1).v - s[0].v;
+  const dMin = m && m.length >= 2 ? m.at(-1).v - m[0].v : null;
+  const proStart = dStarts > 0 && dMin != null ? dMin / dStarts : null;
+  return `<div class="hz-tile"><span>Starts letzte 24 h</span><b>${fmt(dStarts, 0)}</b><small>Brenner ${dMin != null ? fmt(dMin / 60, 1) + " h" : "–"} gelaufen</small></div>`
+    + (proStart != null ? `<div class="hz-tile${proStart < 10 ? " warn" : ""}"><span>Ø Laufzeit pro Start</span><b>${fmt(proStart, 0)}<small> min</small></b><small>${proStart < 10 ? "kurz – Brenner taktet häufig" : "letzte 24 h"}</small></div>` : "");
+}
+
+/** Bereich „Gas & Kosten“ */
+function gasSektion(h, q) {
+  if (!q) return "";
+  const g = gasDaten(), d = g.daten, set = getSettings();
+  const de = (v, d) => v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const eur = kwh => { const k = kosten(kwh); return k != null ? `≈ ${de(k, k >= 100 ? 0 : 2)} €` : ""; };
+  const quelle = q.art === "zaehler" ? "Gaszähler" : q.art === "ems" ? "Schätzung von EMS-ESP (Modulation × Nennleistung)" : `Schätzung der App (Modulation × ${fmt(set.gasNennleistung, 1)} kW)`;
+  if (!d) return `<h3>Gas &amp; Kosten</h3>${g.fehler ? `<p class="dim">Konnte nicht geladen werden: ${esc(g.fehler)}</p>` : `<div class="chart-empty">Lädt …</div>`}`;
+  const kachel2 = (label, kwh, sub = "") => `<div class="hz-tile"><span>${label}</span><b>${de(kwh, kwh < 100 ? 1 : 0)}<small> kWh</small></b><small>${[eur(kwh), sub].filter(Boolean).join(" · ")}</small></div>`;
+  const jan = new Date(new Date().getFullYear(), 0, 1).getTime();
+  const seit = d.jahrSeit && d.jahrSeit > jan + 86400e3 ? `seit ${new Date(d.jahrSeit).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" })}` : "seit 1. Januar";
+  const wwAnteil = q.art === "ems" && d.monat > 0 ? Math.round(d.monatWw / d.monat * 100) : null;
+  return `
+    <h3>Gas &amp; Kosten <span>${q.art === "zaehler" ? "gemessen" : "geschätzt"}</span></h3>
+    <div class="hz-grid">
+      ${kachel2("Heute", d.heute)}
+      ${kachel2("Gestern", d.gestern)}
+      ${kachel2(new Date().toLocaleDateString("de-DE", { month: "long" }), d.monat, wwAnteil != null ? `${wwAnteil} % Warmwasser` : "")}
+      ${kachel2(`Jahr ${new Date().getFullYear()}`, d.jahr, seit)}
+    </div>
+    ${d.letzte14.length ? `<div class="sh-chart">${balkenChart({ tage: d.letzte14, einheit: "kWh" })}</div><div class="legend mono"><span>▮ kWh Gas pro Tag</span><span>heute gestrichelt</span></div>` : ""}
+    <p class="hint hz-note">Quelle: ${quelle}. Angaben in kWh wie auf der Gasrechnung (Brennwert${q.art === "zaehler" ? `, ${fmt(set.gasM3kWh, 2)} kWh/m³` : ", Heizwert × 1,11"}). ${set.gasPreis > 0 ? `Kosten mit ${fmt(set.gasPreis, 2)} ct/kWh Arbeitspreis, ohne Grundpreis.` : `<a href="#einstellungen">Gaspreis eintragen</a>, dann zeigt die App auch die Kosten.`} ${q.art !== "zaehler" ? "Richtwert: Vergleiche ihn einmal über eine Woche mit dem Gaszähler." : ""}</p>`;
 }
 
 const zahl = (x, d = 1) => (typeof x?.wert === "number" ? fmt(x.wert, d) : "–");
@@ -113,7 +150,10 @@ export const heizungView = {
       + kachel(h, "ruecklauf")
       + kachel(h, "spreizung", { label: "Spreizung", wert: a.spreizung != null ? fmt(a.spreizung) : null, einheit: "K", sub: "Vorlauf − Rücklauf" })
       + kachel(h, "wwIst", { sub: w.wwSoll ? `Soll ${zahl(w.wwSoll, 0)} °C` : "" })
-      + kachel(h, "kessel") + kachel(h, "abgas") + kachel(h, "aussen");
+      + kachel(h, "kessel") + kachel(h, "abgas") + kachel(h, "aussen")
+      + (typeof w.ruecklauf?.wert === "number" ? kachel(h, "brennwert", {
+          label: "Brennwerteffekt", wert: w.ruecklauf.wert < 55 ? "ja" : "kaum", einheit: "",
+          cls: w.ruecklauf.wert < 55 ? "ok" : "warn", sub: "Faustregel: Rücklauf unter ca. 55 °C" }) : "");
     const brenner = kachel(h, "brenner", { cls: w.brenner?.wert ? "heiz" : "" })
       + kachel(h, "modulation", { d: 0 }) + kachel(h, "flamme")
       + kachel(h, "pumpe") + kachel(h, "pumpeMod", { d: 0 })
@@ -125,7 +165,8 @@ export const heizungView = {
       + kachel(h, "hkVorlaufSoll", { d: 0 }) + kachel(h, "hkModus") + kachel(h, "hkSommer");
     const statistik = kachel(h, "starts", { d: 0 })
       + kachel(h, "brennerStd", { label: "Brennerlaufzeit", wert: a.brennerStunden != null ? fmt(a.brennerStunden, 0) : null, einheit: "h" })
-      + kachel(h, "spH", { label: "Starts je Betriebsstunde", wert: a.startsProStunde != null ? fmt(a.startsProStunde, 1) : null, einheit: "", sub: "viele Starts = häufiges Takten" });
+      + kachel(h, "spH", { label: "Starts je Betriebsstunde", wert: a.startsProStunde != null ? fmt(a.startsProStunde, 1) : null, einheit: "", sub: "viele Starts = häufiges Takten" })
+      + takt24();
 
     const v = verlauf;
     const now = Date.now();
@@ -155,6 +196,7 @@ export const heizungView = {
       ${gruppe("Anlage", anlage)}
       ${gruppe("Thermostat RC310", rc)}
       ${gruppe("Statistik", statistik)}
+      ${gasSektion(h, gasQuelle(ctx.store, h))}
       ${diagramm}
       <details class="hz-all hz-codes" data-g="__codes"${offen.has("__codes") ? " open" : ""}><summary>Was bedeuten die Betriebscodes? <span class="mono dim">${Object.keys(CODES).length} Codes</span></summary>
         <table class="ents">${Object.entries(CODES).map(([c, i]) => `<tr${String(code).trim() === c ? ' class="jetzt"' : ""}><td><b class="mono">${esc(c)}</b> ${esc(i.kurz)}<small>${esc(i.lang)}</small></td><td>${String(code).trim() === c ? "jetzt" : ""}</td></tr>`).join("")}</table>
@@ -166,6 +208,7 @@ export const heizungView = {
   },
   mount(el, ctx) {
     if (ctx.model.heizung) ladeVerlauf(ctx, ctx.model.heizung);
+    ladeGas(ctx.store, gasQuelle(ctx.store, ctx.model.heizung), ctx.rerender);
     el.querySelectorAll("details[data-g]").forEach(d => d.addEventListener("toggle", () => {
       if (d.open) offen.add(d.dataset.g); else offen.delete(d.dataset.g);
     }));

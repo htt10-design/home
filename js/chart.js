@@ -135,8 +135,9 @@ export function balkenChart({ tage = [], einheit = "kWh" }) {
   tage.forEach((d, i) => {
     const h = d.v / max * ih, xx = L + i * bw + gap / 2, w = bw - gap;
     g += `<rect class="${d.heute ? "c-bar heute" : "c-bar"}" x="${xx.toFixed(1)}" y="${(T + ih - h).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(h, 1).toFixed(1)}"/>`;
-    g += `<text class="c-barlab" x="${(xx + w / 2).toFixed(1)}" y="${(T + ih - h - 5).toFixed(1)}" text-anchor="middle">${d.v.toFixed(d.v < 10 ? 2 : 1).replace(".", ",")}</text>`;
-    g += `<text class="c-lab" x="${(xx + w / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${d.heute ? "heute" : WD[new Date(d.t).getDay()]}</text>`;
+    g += `<text class="c-barlab" x="${(xx + w / 2).toFixed(1)}" y="${(T + ih - h - 5).toFixed(1)}" text-anchor="middle">${d.v.toFixed(d.v < 10 ? 2 : tage.length > 8 ? 0 : 1).replace(".", ",")}</text>`;
+    // bei vielen Balken auch heute nur den Wochentag (der gestrichelte Balken zeigt „heute“)
+    g += `<text class="c-lab" x="${(xx + w / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${d.heute && tage.length <= 8 ? "heute" : WD[new Date(d.t).getDay()]}</text>`;
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verbrauch pro Tag in ${einheit}">${g}</svg>`;
 }
