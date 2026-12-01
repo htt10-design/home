@@ -149,6 +149,7 @@ js/chart.js           SVG-Diagramm
 js/verlauf.js         Verläufe laden und zwischenspeichern
 js/waechter.js        Steckdosen-Überwachung (Kühlschrank, Waschmaschine), Läufe
 js/heizung.js         Heizung (EMS-ESP über MQTT) erkennen, nur lesen
+js/gas.js             Gasverbrauch (Zähler, EMS-ESP oder Schätzung) und Kosten
 js/views/*.js         Bildschirme (blick.js / blick-geraet.js = Einblendungen mit Verlauf)
 fonts/                Archivo, IBM Plex Mono (SIL Open Font License)
 icons/                App-Icons

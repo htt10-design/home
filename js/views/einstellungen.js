@@ -64,6 +64,19 @@ export const einstellungenView = {
         }).join("")}</div>` : `<p class="hint">Noch keine Steckdose in Home Assistant gefunden.</p>`}
       </fieldset>
 
+      <fieldset><legend>Gas &amp; Kosten</legend>
+        <p class="hint">Den <b>Arbeitspreis</b> findest du auf der Gasrechnung (ct pro kWh, ohne Grundpreis). Die <b>Nennleistung</b> braucht die App nur, wenn EMS-ESP keine eigenen Energiewerte liefert; 13,3 kW steht auf dem Typenschild deiner GB172-14.</p>
+        <div class="grid2">
+          <label class="field" for="gasPreis">Gaspreis (Arbeitspreis)
+            <span class="unit"><input type="number" inputmode="decimal" step="0.01" min="0" id="gasPreis" name="gasPreis" value="${s.gasPreis || ""}" placeholder="z. B. 11,5"><span>ct/kWh</span></span></label>
+          <label class="field" for="gasNennleistung">Nennleistung Therme
+            <span class="unit"><input type="number" inputmode="decimal" step="0.1" min="1" id="gasNennleistung" name="gasNennleistung" value="${s.gasNennleistung}"><span>kW</span></span></label>
+          <label class="field" for="gasM3kWh">Umrechnung Gaszähler
+            <span class="unit"><input type="number" inputmode="decimal" step="0.01" min="1" id="gasM3kWh" name="gasM3kWh" value="${s.gasM3kWh}"><span>kWh/m³</span></span></label>
+        </div>
+        <p class="hint">Die Umrechnung gilt nur mit einem echten Gaszähler in HA (Brennwert × Zustandszahl, steht auf der Gasrechnung).</p>
+      </fieldset>
+
       <fieldset><legend>Grenzwerte</legend>
         <div class="grid2">${GRENZEN.map(([k, l, u]) => `<label class="field" for="${k}">${l}
           <span class="unit"><input type="number" inputmode="decimal" step="${k === "lueftenDiff" ? "0.1" : "1"}" id="${k}" name="${k}" value="${s[k]}"><span>${u}</span></span></label>`).join("")}</div>
@@ -102,6 +115,11 @@ export const einstellungenView = {
         ausgeblendet: [...f.querySelectorAll("[data-hide]:checked")].map(i => i.dataset.hide),
         nebenraeume: f.nebenAuto.checked ? null : [...f.querySelectorAll("[data-neben]:checked")].map(i => i.dataset.neben),
       };
+      for (const k of ["gasPreis", "gasNennleistung", "gasM3kWh"]) {
+        const raw = String(fd.get(k) ?? "").replace(",", ".").trim();
+        const v = parseFloat(raw);
+        if (k === "gasPreis" && raw === "") patch[k] = 0; else if (Number.isFinite(v) && v >= 0) patch[k] = v;
+      }
       for (const [k] of GRENZEN) { const v = parseFloat(String(fd.get(k)).replace(",", ".")); if (Number.isFinite(v)) patch[k] = v; }
       const serverChanged = patch.server !== getSettings().server;
       setSettings(patch);
